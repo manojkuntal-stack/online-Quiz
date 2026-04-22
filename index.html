@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Online Quiz Generator — Expanded</title>
+  <button id="guest-mode" class="btn ghost">Continue as Guest</button>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa4b2; --accent:#6ee7b7; --accent-2:#7dd3fc; --glass: rgba(255,255,255,0.03);
+      --glass-2: rgba(255,255,255,0.02);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071126 0%, #0b1220 100%);color:#e6eef6}
+
+    
+    header.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(90deg,rgba(255,255,255,0.02),transparent);backdrop-filter: blur(6px)}
+    .brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px}
+    .brand .logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:inline-block}
+    nav.nav-actions{display:flex;gap:12px;align-items:center}
+    .nav-link{color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:8px}
+    .nav-link.active{background:var(--glass);color:var(--accent)}
+
+    .container{max-width:1100px;margin:28px auto;padding:0 18px}
+
+    /* Layout */
+    .hero{display:grid;grid-template-columns:1fr 420px;gap:24px;align-items:start}
+    .card{background:linear-gradient(180deg,var(--card),#071227);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    .hero-left h1{margin:6px 0;font-size:34px}
+    .lead{color:var(--muted);margin-bottom:14px}
+
+    .actions{display:flex;gap:12px}
+    .btn{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#042229;border:none;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .split{display:flex;gap:12px}
+    form.form label{display:block;margin-bottom:8px;color:var(--muted)}
+    input,select{display:block;width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    /* Quiz card */
+    .quiz-card{padding:18px}
+    .question{font-size:18px;margin-bottom:12px}
+    .options{display:flex;flex-direction:column;gap:10px}
+    .option{padding:10px;border-radius:8px;background:var(--glass);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .option.selected{outline:2px solid rgba(110,231,183,0.15);transform:translateY(-2px)}
+
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+    .progress{height:8px;background:var(--glass-2);border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%}
+
+    /* Pages */
+    .page{display:none}
+    .page.active{display:block}
+
+    /* Result */
+    .result-score{font-size:40px;font-weight:800;color:var(--accent)}
+
+    /* Dashboard */
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+
+    /* Admin */
+    .admin-questions{max-height:260px;overflow:auto}
+    .q-row{display:flex;justify-content:space-between;gap:12px;padding:8px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);align-items:center}
+
+    /* Small screens */
+    @media (max-width:900px){.hero{grid-template-columns:1fr;}.hero-right{order:-1}}
+
+    /* Modal */
+    .modal{position:fixed;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(3,7,18,0.6),rgba(3,7,18,0.85));z-index:40}
+    .modal.open{display:flex}
+    .modal .modal-card{width:560px;max-width:94%;padding:18px;border-radius:12px}
+
+    /* Tiny UI */
+    .muted{color:var(--muted)}
+    .note{font-size:13px}
+
+    /* mouse bubble canvas */
+    canvas#bubbles{position:fixed;left:0;top:0;pointer-events:none;z-index:2}
+
+    /* animations */
+    .fade-in{animation:fadeIn .6s both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+    /* Hover + tilt animations */
+    .card, .btn, .nav-link {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+    }
+    .btn:hover, .nav-link:hover {
+      transform: translateY(-3px);
+    }
+
+    /* Tilt container effect */
+    .tilt {
+      perspective: 1000px;
+      transform-style: preserve-3d;
+    }
+    .tilt:hover {
+      transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    }
+
+    /* Center active page content */
+    .page.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      min-height: calc(100vh - 80px); /* account for header */
+      padding: 20px;
+      animation: fadeInUp 0.6s ease both;
+    }
+
+    /* Fade/scale animations */
+    @keyframes fadeInUp {
+      from {opacity: 0; transform: translateY(20px) scale(0.98);}
+      to {opacity: 1; transform: translateY(0) scale(1);}
+    }
+
+  </style>
+</head>
+<body id="page-index">
+  <canvas id="bubbles"></canvas>
+  <header class="topbar">
+<div style="width:220px">
+  <h4>Guest</h4>
+  <p class="muted">Play without signing in. Your attempts will be saved locally for this browser only.</p>
+  <button id="continue-guest" class="btn ghost">Continue as Guest</button>
+</div>
+
+    <div class="brand"><span class="logo"></span>Online Quiz Generator</div>
+    <nav class="nav-actions" id="main-nav">
+      <a href="#home" class="nav-link active" data-page="home">Home</a>
+      <a href="#quizzes" class="nav-link" data-page="quizzes">Quizzes</a>
+      <a href="#dashboard" class="nav-link" data-page="dashboard">Dashboard</a>
+      <a href="#admin" class="nav-link" data-page="admin">Admin</a>
+      <button id="theme-toggle" class="nav-link ghost">Toggle Dark</button>
+      <div style="width:6px"></div>
+      <button id="btn-login" class="btn ghost">Login / Signup</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- HOME / LANDING -->
+    <section id="home" class="page active">
+      <div class="hero">
+        <div class="hero-left card fade-in">
+          <h1>Fun, fast & fair quizzes — test your knowledge</h1>
+          <p class="lead">Take short timed quizzes, track your progress and climb the leaderboard. Choose a category, set the timer and start!</p>
+         
+          <section style="margin-top:18px" class="card">
+            <h3>Instructions</h3>
+            <ul class="muted" style="margin:8px 0 0 16px">
+              <li>Each quiz has a timer — be quick!</li>
+              <li>Correct answer: +1 | Wrong answer: 0 (configurable)</li>
+              <li>Use the progress bar to see how far you've come</li>
+            </ul>
+          </section>
+        </div>
+ <div class="actions">
+            <button id="start-quiz" class="btn">Start Quiz</button>
+            <button id="learn-more" class="btn ghost">How it works</button>
+            <button id="guest-mode" class="btn ghost">Continue as Guest</button>
+          </div>
+<!-- PRE-QUIZ INFO / CONFIRMATION MODAL -->
+<div id="modal-prequiz" class="modal">
+  <div class="modal-card card">
+    <h3>Quiz Instructions</h3>
+    <ul class="muted" style="margin:8px 0 0 16px">
+      <li>Each quiz has a timer — be quick!</li>
+      <li>Correct answer: +1 | Wrong answer: 0</li>
+      <li>Use the progress bar to see how far you've come</li>
+    </ul>
+    <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:16px">
+      <button id="cancel-quiz" class="btn ghost">Cancel</button>
+      <button id="confirm-quiz" class="btn">Start Quiz</button>
+    </div>
+  </div>
+</div>
+
+
+        <aside class="hero-right card fade-in">
+          <h3>Quick Menu</h3>
+          <div style="margin-top:8px" class="split">
+            <div style="flex:1">
+              <button data-page="quizzes" class="btn w-100 js-nav">All Quizzes</button>
+            </div>
+            <div style="flex:1">
+              <button data-open="login" class="btn ghost w-100" id="open-login">Login</button>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <h4 class="muted">Popular Quiz</h4>
+            <div class="card" style="margin-top:8px;padding:12px">
+              <strong>General Knowledge — 10 Qs</strong>
+              <p class="muted" style="margin:6px 0">2 minutes | Multiple choice</p>
+              <div style="display:flex;gap:8px"><button id="play-sample" class="btn">Play</button><button class="btn ghost">Preview</button></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- QUIZ PAGE -->
+    <section id="quizzes" class="page">
+      <div class="card quiz-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 id="quiz-title">Sample Quiz</h2>
+          <div class="muted">Question <span id="q-index">0</span> / <span id="q-total">0</span></div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <div class="progress"><i id="progress-bar"></i></div>
+          </div>
+          <div class="muted">Time left: <strong id="timer">00:00</strong></div>
+        </div>
+
+        <div style="margin-top:18px">
+          <div class="card">
+            <div class="question" id="question-text">Question text</div>
+            <div class="options" id="options"></div>
+          </div>
+
+          <div class="controls">
+            <div>
+              <button id="prev-q" class="btn ghost">Previous</button>
+              <button id="next-q" class="btn ghost">Next</button>
+            </div>
+            <div>
+              <button id="submit-quiz" class="btn">Submit Quiz</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULT PAGE -->
+    <section id="result" class="page">
+      <div class="card">
+        <h2>Results</h2>
+        <div style="display:flex;gap:18px;align-items:center">
+          <div>
+            <div class="result-score" id="score-num">0/0</div>
+            <div class="muted" id="score-grade">-</div>
+          </div>
+          <div style="flex:1">
+            <div class="muted">Time Taken: <span id="time-taken">00:00</span></div>
+            <div style="margin-top:12px" id="review-list"></div>
+            <div style="margin-top:12px"><button id="try-again" class="btn">Try Again</button> <button id="go-home" class="btn ghost">Home</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="page">
+      <div class="card">
+        <h2>Dashboard</h2>
+        <div class="grid" id="dashboard-cards">
+          <div class="card"><h3>Summary</h3><p class="muted" id="dash-summary">No attempts yet</p></div>
+          <div class="card"><h3>Top Score</h3><p class="muted" id="dash-top">-</p></div>
+          <div class="card"><h3>Attempts</h3><p class="muted" id="dash-attempts">0</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="admin" class="page">
+      <div class="card">
+        <h2>Admin Panel</h2>
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div style="flex:1">
+            <h4>Add Question</h4>
+            <div style="display:flex;gap:8px;flex-direction:column">
+              <input id="adm-q-text" placeholder="Question text" />
+              <input id="adm-a1" placeholder="Option A" />
+              <input id="adm-a2" placeholder="Option B" />
+              <input id="adm-a3" placeholder="Option C" />
+              <input id="adm-a4" placeholder="Option D" />
+              <label class="muted">Correct option (1-4)</label>
+              <input id="adm-correct" placeholder="e.g. 2" />
+              <div><button id="add-question" class="btn">Add</button></div>
+            </div>
+          </div>
+          <div style="flex:1">
+            <h4>Questions</h4>
+            <div class="admin-questions" id="admin-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- LOGIN / SIGNUP MODAL -->
+  <div id="modal-auth" class="modal">
+    <div class="modal-card card">
+      <h3 id="modal-title">Login</h3>
+      <div style="display:flex;gap:12px">
+        <form id="auth-form" style="flex:1">
+          <label>Email<input id="auth-email" type="email" required /></label>
+          <label>Password<input id="auth-password" type="password" required /></label>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button type="submit" class="btn">Sign in</button>
+            <button type="button" id="switch-to-signup" class="btn ghost">Create account</button>
+          </div>
+        </form>
+        <div style="width:1px;background:rgba(255,255,255,0.02)"></div>
+        <div style="width:220px">
+          <h4>Guest</h4>
+          <p class="muted">Play without signing in. Your attempts will be saved locally for this browser only.</p>
+          <button id="continue-guest" class="btn ghost">Continue as Guest</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+
+      function startQuiz(questions){
+  const list = loadQuestions();
+  state.quiz = {title:'Sample Quiz', questions:list};
+  state.answers = {};
+  state.currentIndex = 0;
+  state.timeLeft = (state.quiz.questions.length * 20); // 20s per question default
+  state.startTime = Date.now();
+  renderQuiz();
+  navigateTo('quizzes');
+  startTimer();
+}
+   document.getElementById('guest-mode').addEventListener('click',()=>{state.guest=true;startQuiz();});
+document.getElementById('continue-guest').addEventListener('click',()=>{state.guest=true;modal.classList.remove('open');startQuiz();});
+ function startQuiz(questions){
+  // 🚫 Check login first
+  if(!state.user || state.guest){
+    alert("Please login or create an account before starting the quiz.");
+    openAuth('login'); // open login modal
+    return;
+  }
+
+  const list = loadQuestions();
+  state.quiz = {title:'Sample Quiz', questions:list};
+  state.answers = {};
+  state.currentIndex = 0;
+  state.timeLeft = (state.quiz.questions.length * 20); // 20s per question default
+  state.startTime = Date.now();
+  renderQuiz();
+  navigateTo('quizzes');
+  startTimer();
+}
+
+
+
+             /* ----------------- Tilt effect with cursor ----------------- */
+    document.querySelectorAll('.card, .btn').forEach(el=>{
+      el.classList.add('tilt');
+      el.addEventListener('mousemove', e=>{
+        const rect = el.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const centerX = rect.width/2;
+        const centerY = rect.height/2;
+        const rx = ((y - centerY) / centerY) * -6; // rotate max 6deg
+        const ry = ((x - centerX) / centerX) * 6;
+        el.style.setProperty('--rx', rx + 'deg');
+        el.style.setProperty('--ry', ry + 'deg');
+      });
+      el.addEventListener('mouseleave', ()=>{
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--ry', '0deg');
+      });
+    });
+
+function startQuiz(questions){
+  const list = loadQuestions();
+  state.quiz = {title:'Sample Quiz', questions:list};
+  state.answers = {};
+  state.currentIndex = 0;
+  state.timeLeft = (state.quiz.questions.length * 20); // 20s per question default
+  state.startTime = Date.now();
+  renderQuiz();
+  navigateTo('quizzes');
+  startTimer();
+}
+
+     
+    /* ----------------- Data / State ----------------- */
+    const sampleQuestions = [
+      {id:1, text:'What is the capital of France?', opts:['Berlin','Madrid','Paris','Rome'], correct:2},
+      {id:2, text:'2 + 2 = ?', opts:['3','4','5','6'], correct:1},
+      {id:3, text:'The earth is flat.', opts:['True','False'], correct:1},
+      {id:4, text:'HTML stands for?', opts:['HyperText Markup Language','Hot Mail','How To Make Loaves','Home Tool Markup'], correct:0}
+    ];
+
+    let state = {
+      user: null,
+      guest:true,
+      quiz: null,
+      answers: {},
+      currentIndex:0,
+      timerInterval: null,
+      timeLeft:0,
+      startTime:0
+    };
+
+    // persist admin-created questions
+    const QUESTIONS_KEY = 'oq_questions_v1';
+    function loadQuestions(){
+      const raw = localStorage.getItem(QUESTIONS_KEY);
+      if(!raw) return sampleQuestions.slice();
+      try{const parsed=JSON.parse(raw);return parsed}catch(e){return sampleQuestions.slice();}
+    }
+    function saveQuestions(list){localStorage.setItem(QUESTIONS_KEY,JSON.stringify(list));}
+
+    /* ----------------- Navigation ----------------- */
+    document.querySelectorAll('.js-nav').forEach(b=>b.addEventListener('click',()=>navigateTo(b.dataset.page)));
+    document.getElementById('main-nav').addEventListener('click',e=>{
+      const a = e.target.closest('[data-page]'); if(a){navigateTo(a.dataset.page);}
+    });
+    function navigateTo(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));const el=document.getElementById(page);if(el)el.classList.add('active');
+      document.querySelectorAll('.nav-link').forEach(n=>n.classList.toggle('active', n.dataset.page===page));
+    }
+document.getElementById('start-quiz').addEventListener('click',()=>{
+  if(!state.user || state.guest){
+    alert("Please login or create an account before starting the quiz.");
+    openAuth('login'); 
+    return;
+  }
+  // open pre-quiz modal
+  document.getElementById('modal-prequiz').classList.add('open');
+});
+
+// Cancel pre-quiz
+document.getElementById('cancel-quiz').addEventListener('click',()=>{
+  document.getElementById('modal-prequiz').classList.remove('open');
+});
+
+// Confirm pre-quiz → start the quiz
+document.getElementById('confirm-quiz').addEventListener('click',()=>{
+  document.getElementById('modal-prequiz').classList.remove('open');
+  startQuiz();
+});
+
+document.getElementById('modal-prequiz').addEventListener('click', e=>{
+  if(e.target === document.getElementById('modal-prequiz')){
+    document.getElementById('modal-prequiz').classList.remove('open');
+  }
+});
+
+
+    /* ----------------- Auth modal ----------------- */
+    const modal = document.getElementById('modal-auth');
+    document.getElementById('btn-login').addEventListener('click',()=>openAuth('login'));
+    document.getElementById('open-login').addEventListener('click',()=>openAuth('login'));
+    document.getElementById('continue-guest').addEventListener('click',()=>{state.guest=true;modal.classList.remove('open');startQuiz();});
+    document.getElementById('switch-to-signup').addEventListener('click',()=>openAuth('signup'));
+    function openAuth(mode='login'){modal.classList.add('open');document.getElementById('modal-title').innerText = mode==='login' ? 'Login' : 'Create account';}
+    modal.addEventListener('click',e=>{if(e.target===modal) modal.classList.remove('open');});
+    document.getElementById('auth-form').addEventListener('submit',e=>{e.preventDefault();const email=document.getElementById('auth-email').value;state.user={email};state.guest=false;modal.classList.remove('open');alert('Signed in as '+email);updateDashboard();});
+
+    /* ----------------- Quiz flow ----------------- */
+    function startQuiz(questions){
+      const list = loadQuestions();
+      state.quiz = {title:'Sample Quiz', questions:list};
+      state.answers = {};
+      state.currentIndex = 0;
+      state.timeLeft = (state.quiz.questions.length * 20); // 20s per question default
+      state.startTime = Date.now();
+      renderQuiz();
+      navigateTo('quizzes');
+      startTimer();
+    }
+
+    document.getElementById('start-quiz').addEventListener('click',()=>startQuiz());
+    document.getElementById('play-sample').addEventListener('click',()=>startQuiz());
+    document.getElementById('guest-mode').addEventListener('click',()=>{state.guest=true;startQuiz();});
+
+    function renderQuiz(){
+      const q = state.quiz.questions[state.currentIndex];
+      document.getElementById('quiz-title').innerText = state.quiz.title;
+      document.getElementById('q-index').innerText = state.currentIndex+1;
+      document.getElementById('q-total').innerText = state.quiz.questions.length;
+      document.getElementById('question-text').innerText = q.text;
+      const opts = document.getElementById('options'); opts.innerHTML='';
+      q.opts.forEach((o,i)=>{
+        const div = document.createElement('div'); div.className = 'option'; div.innerText = o; div.dataset.index = i;
+        if(state.answers[q.id]===i) div.classList.add('selected');
+        div.addEventListener('click',()=>{state.answers[q.id]=i; document.querySelectorAll('.option').forEach(x=>x.classList.remove('selected')); div.classList.add('selected');});
+        opts.appendChild(div);
+      });
+      updateProgressBar();
+    }
+
+    document.getElementById('next-q').addEventListener('click',()=>{if(state.currentIndex < state.quiz.questions.length-1){state.currentIndex++; renderQuiz();}});
+    document.getElementById('prev-q').addEventListener('click',()=>{if(state.currentIndex>0){state.currentIndex--;renderQuiz();}});
+
+    function updateProgressBar(){const total = state.quiz.questions.length; const done = Object.keys(state.answers).length; const pct = Math.round(((state.currentIndex)/total)*100); document.getElementById('progress-bar').style.width = ((state.currentIndex+1)/total*100)+'%';}
+
+    document.getElementById('submit-quiz').addEventListener('click',submitQuiz);
+    function submitQuiz(){stopTimer(); const qs = state.quiz.questions; let score=0; const review = [];
+      qs.forEach(q=>{const sel = state.answers[q.id]; const ok = (sel === q.correct); if(ok) score++; review.push({q, sel, ok});});
+      showResults(score, qs.length, review);
+      // save attempt
+      saveAttempt({score, total:qs.length, timeTaken: Math.round((Date.now()-state.startTime)/1000)});
+    }
+
+    /* ----------------- Timer ----------------- */
+    function startTimer(){clearInterval(state.timerInterval);state.timerInterval = setInterval(()=>{state.timeLeft--; if(state.timeLeft<=0){clearInterval(state.timerInterval); submitQuiz();} updateTimerDisplay();},1000);updateTimerDisplay();}
+    function stopTimer(){clearInterval(state.timerInterval);}
+    function updateTimerDisplay(){const s = state.timeLeft; const mm = String(Math.floor(s/60)).padStart(2,'0'); const ss = String(s%60).padStart(2,'0'); document.getElementById('timer').innerText = mm+':'+ss;}
+
+    /* ----------------- Results ----------------- */
+    function showResults(score,total,review){navigateTo('result'); document.getElementById('score-num').innerText = score + '/' + total; const pct = Math.round(score/total*100); document.getElementById('score-grade').innerText = pct + '%'; document.getElementById('time-taken').innerText = Math.round((Date.now()-state.startTime)/1000)+'s';
+      const rl = document.getElementById('review-list'); rl.innerHTML=''; review.forEach(r=>{const row = document.createElement('div');row.className='card';row.style.margin='8px 0';row.innerHTML = `<strong>${r.q.text}</strong><div class="muted">Your answer: ${r.sel!=null? r.q.opts[r.sel] : '<em>None</em>'} — ${r.ok?'<span style="color:#6ee7b7">Correct</span>':'<span style="color:#fb7185">Wrong</span>'}</div>`; rl.appendChild(row);});
+    }
+    document.getElementById('try-again').addEventListener('click',()=>startQuiz());
+    document.getElementById('go-home').addEventListener('click',()=>navigateTo('home'));
+
+    /* ----------------- Dashboard / attempts ----------------- */
+    const ATT_KEY = 'oq_attempts_v1';
+    function saveAttempt(at){const arr = JSON.parse(localStorage.getItem(ATT_KEY)||'[]'); arr.push({time:Date.now(),...at}); localStorage.setItem(ATT_KEY,JSON.stringify(arr)); updateDashboard();}
+    function updateDashboard(){const arr = JSON.parse(localStorage.getItem(ATT_KEY)||'[]'); document.getElementById('dash-attempts').innerText = arr.length; if(arr.length>0){const best = Math.max(...arr.map(a=>a.score)); document.getElementById('dash-top').innerText = best + '/' + (arr[0].total||0); document.getElementById('dash-summary').innerText = 'Last: ' + new Date(arr[arr.length-1].time).toLocaleString();} }
+    updateDashboard();
+
+    /* ----------------- Admin CRUD ----------------- */
+    function renderAdminList(){const list=loadQuestions(); const out = document.getElementById('admin-list'); out.innerHTML=''; list.forEach((q,idx)=>{const div=document.createElement('div');div.className='q-row';div.innerHTML = `<div><strong>${q.text}</strong><div class='muted'>${q.opts.join(' | ')}</div></div><div><button data-idx='${idx}' class='btn ghost edit'>Edit</button><button data-idx='${idx}' class='btn ghost del'>Delete</button></div>`; out.appendChild(div);});
+      out.querySelectorAll('.del').forEach(b=>b.addEventListener('click',e=>{const idx=+e.target.dataset.idx; const list=loadQuestions(); list.splice(idx,1); saveQuestions(list); renderAdminList();}));
+    }
+    document.getElementById('add-question').addEventListener('click',()=>{
+      const t=document.getElementById('adm-q-text').value; const a1=document.getElementById('adm-a1').value; const a2=document.getElementById('adm-a2').value; const a3=document.getElementById('adm-a3').value; const a4=document.getElementById('adm-a4').value; const c=Number(document.getElementById('adm-correct').value)-1; if(!t||!a1) return alert('Fill at least question and first two options'); const list=loadQuestions(); list.push({id:Date.now(),text:t,opts:[a1,a2,a3||'',a4||''].filter(Boolean),correct: Math.max(0, c)}); saveQuestions(list); renderAdminList(); document.getElementById('adm-q-text').value=''; document.getElementById('adm-a1').value='';document.getElementById('adm-a2').value='';document.getElementById('adm-a3').value='';document.getElementById('adm-a4').value='';document.getElementById('adm-correct').value='';
+    });
+    renderAdminList();
+
+    /* ----------------- small utilities ----------------- */
+    // nav helpers
+    document.querySelectorAll('[data-page]').forEach(a=>a.addEventListener('click',e=>{navigateTo(a.dataset.page)}));
+
+    // keyboard shortcuts
+    window.addEventListener('keydown',e=>{if(e.key==='Escape') modal.classList.remove('open');});
+
+    /* ----------------- Mouse bubble animation ----------------- */
+    const canvas = document.getElementById('bubbles'); const ctx = canvas.getContext('2d'); let cw, ch; function resize(){cw = canvas.width = window.innerWidth; ch = canvas.height = window.innerHeight;} window.addEventListener('resize',resize); resize();
+    const particles = [];
+    function spawn(x,y){ for(let i=0;i<6;i++){ particles.push({x,y, vx:(Math.random()-0.5)*2, vy:(Math.random()-0.5)*2, r:Math.random()*8+4, alpha:1}); }}
+    window.addEventListener('mousemove',e=>{spawn(e.clientX,e.clientY)});
+    function tick(){ctx.clearRect(0,0,cw,ch); for(let i=particles.length-1;i>=0;i--){const p=particles[i]; p.x+=p.vx; p.y+=p.vy; p.alpha-=0.02; p.r+=0.1; ctx.beginPath(); ctx.fillStyle=`rgba(125,211,252,${p.alpha*0.35})`; ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); if(p.alpha<=0) particles.splice(i,1);} requestAnimationFrame(tick);} tick();
+
+    /* ----------------- Init ----------------- */
+    document.getElementById('theme-toggle').addEventListener('click',()=>{document.body.classList.toggle('light'); alert('Light/Dark toggle — demo only');});
+
+    // small UI wiring
+    document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',e=>{document.querySelectorAll('.nav-link').forEach(n=>n.classList.remove('active')); e.target.classList.add('active');}));
+
+    // prefill questions if none
+    if(!localStorage.getItem(QUESTIONS_KEY)) saveQuestions(sampleQuestions);
+
+    // first render
+    updateDashboard();
+  </script>
+</body>
+</html>
